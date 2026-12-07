@@ -1,0 +1,27 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Secrets: config.yaml holds the admin token, ingest token and AI key; backups/ holds copies of it and of the database
+config.yaml
+/backups/
+*.env
+local.properties
+
+# Data that is not code: database, recordings, logs, training clips
+/data/
+recordings/
+recordings-sim/
+tools/sim_audio/
+*.db
+*.db-shm
+*.db-wal
+*.log
+
+# Large third-party binaries and material that is not part of the server
+/vendor/
+/reference/
+
+# Separate project with its own build output
+AR-Antenna-Aligner/

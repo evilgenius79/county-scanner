@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{site}} · Recording</title>
+<link rel="stylesheet" href="/static/style.css?v=14">
+<link rel="icon" href="/static/favicon.svg?v=2" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0f14">
+<meta name="description" content="Live public-safety radio for {{place}}, with transcripts and a searchable archive.">
+</head>
+<body data-page="Recording" data-keep-title>
+<header class="top">
+  <h1><a class="brand" href="/"><img src="/static/favicon.svg?v=2" alt="" width="28" height="28"><span data-site-name>{{site}}</span></a><small data-site-subtitle>Live public-safety radio</small></h1>
+  <nav><a href="/">Live</a><a href="/today">Today</a><a href="/map">Map</a><a href="/archive">Archive</a><a href="/ask">Ask</a><a href="/alerts">Alerts</a></nav>
+</header>
+<section class="panel" style="max-width:860px;margin:0 auto">
+  <h2>Recorded call</h2>
+  <div id="tx"><div class="empty-state"><span class="spin"></span>loading…</div></div>
+  <div class="segments" id="segments"></div>
+  <p class="hint" id="links"></p>
+</section>
+<footer class="disclaimer">
+  <span class="d-title">Please read</span>
+  <ul>
+    <li><b>Transcripts are AI-generated</b> and may contain errors, omissions, or misheard words. They are not an official record — verify against the audio.</li>
+    <li><b>Not an official source.</b> This is an independent hobbyist project, not affiliated with, operated by, or endorsed by any law enforcement, fire, EMS, dispatch, or government agency. <b>In an emergency, call 911.</b></li>
+    <li><b>Not real-time.</b> Audio is received over the air and may be delayed, incomplete, or interrupted. Do not rely on it for emergency, safety, or time-sensitive decisions.</li>
+    <li><b>Labels may be wrong.</b> Channel, system, and talkgroup names can be misidentified, and some traffic (encrypted or certain digital modes) cannot be received.</li>
+    <li><b>For informational and educational use only.</b> Do not use this site or its content to interfere with, impede, or evade public-safety operations, or in the commission of any crime.</li>
+  </ul>
+  <p class="foot-links"><a href="/privacy">Privacy</a></p>
+</footer>
+<script src="/static/common.js?v=8"></script>
+<script src="/static/transmission.js?v=5"></script>
+<script src="/static/admin-badge.js?v=2"></script>
+</body>
+</html>

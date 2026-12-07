@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{site}} · Map</title>
+<link rel="stylesheet" href="/static/vendor/leaflet.css">
+<link rel="stylesheet" href="/static/style.css?v=14">
+<link rel="icon" href="/static/favicon.svg?v=2" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0f14">
+<meta name="description" content="A map of incidents heard on public-safety radio in {{place}}.">
+</head>
+<body data-page="Map" data-centre="{{centre}}">
+<header class="top">
+  <h1><a class="brand" href="/"><img src="/static/favicon.svg?v=2" alt="" width="28" height="28"><span data-site-name>{{site}}</span></a><small data-site-subtitle>Live public-safety radio</small></h1>
+  <nav><a href="/">Live</a><a href="/today">Today</a><a class="active" href="/map">Map</a><a href="/archive">Archive</a><a href="/ask">Ask</a><a href="/alerts">Alerts</a></nav>
+</header>
+
+
+<div class="map-bar">
+  <div class="seg" id="range">
+    <button data-days="0" class="active">Today</button>
+    <button data-days="1">24 hours</button>
+    <button data-days="7">7 days</button>
+    <button data-days="30">30 days</button>
+  </div>
+  <span class="count" id="count"></span>
+</div>
+
+<div class="map-grid">
+  <div>
+    <div id="map"></div>
+    <div class="map-legend">
+      <span><i style="background:#ff5f5f"></i>major</span>
+      <span><i style="background:#ffb74d"></i>significant</span>
+      <span><i style="background:#4fc3f7"></i>ordinary call</span>
+      <span><i style="background:#8b98a8"></i>routine</span>
+      <span><i class="ring"></i>approximate position</span>
+    </div>
+  </div>
+  <aside class="map-list" id="list"><div class="empty-state"><span class="spin"></span>loading…</div></aside>
+</div>
+
+<footer class="disclaimer">
+  <span class="d-title">Please read</span>
+  <ul>
+    <li><b>Incidents and their positions are AI-generated</b> from AI-generated transcripts. They may contain errors, omissions, or events that did not happen as described.</li>
+    <li><b>Not an official source.</b> This is an independent hobbyist project, not affiliated with, operated by, or endorsed by any law enforcement, fire, EMS, dispatch, or government agency. <b>In an emergency, call 911.</b></li>
+    <li><b>For informational and educational use only.</b> Do not use this site or its content to interfere with, impede, or evade public-safety operations, or in the commission of any crime.</li>
+  </ul>
+  <p class="foot-links"><a href="/privacy">Privacy</a></p>
+</footer>
+<script src="/static/vendor/leaflet.js"></script>
+<script src="/static/common.js?v=8"></script>
+<script src="/static/map.js?v=3"></script>
+<script src="/static/admin-badge.js?v=2"></script>
+</body>
+</html>

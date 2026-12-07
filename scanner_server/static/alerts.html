@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{site}} · Alerts</title>
+<link rel="stylesheet" href="/static/style.css?v=14">
+<link rel="icon" href="/static/favicon.svg?v=2" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0f14">
+<meta name="description" content="Get an alert on your phone or computer when a fire, crash or other serious incident is heard on public-safety radio in {{place}}.">
+</head>
+<body data-page="Alerts">
+<header class="top">
+  <h1><a class="brand" href="/"><img src="/static/favicon.svg?v=2" alt="" width="28" height="28"><span data-site-name>{{site}}</span></a><small data-site-subtitle>Live public-safety radio</small></h1>
+  <nav><a href="/">Live</a><a href="/today">Today</a><a href="/map">Map</a><a href="/archive">Archive</a><a href="/ask">Ask</a><a class="active" href="/alerts">Alerts</a></nav>
+</header>
+
+<div class="ask-page alerts-page">
+
+  <section class="panel">
+    <h2>Alerts</h2>
+    <p class="alerts-lead">Get a notification on this phone or computer when a serious incident is heard on the radio. It is free, and no name, phone number or email is needed.</p>
+    <div class="alerts-state" id="state"><span class="spin"></span>Checking this device…</div>
+
+    <div class="alerts-help" id="iosHelp" hidden>
+      <b>On an iPhone or iPad, add this site to your Home Screen first:</b>
+      <ol>
+        <li>Tap the Share button in Safari.</li>
+        <li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+        <li>Open {{site}} from the new icon and come back to this page.</li>
+      </ol>
+    </div>
+
+    <form id="prefs" hidden>
+      <fieldset>
+        <legend>Tell me about</legend>
+        <div class="alerts-checks" id="types"></div>
+      </fieldset>
+      <fieldset>
+        <legend>How serious</legend>
+        <label class="alerts-opt"><input type="radio" name="level" value="2" checked><span><b>Significant and major</b><small>Working fires, injury crashes, pursuits, weapons calls. About one to three a day.</small></span></label>
+        <label class="alerts-opt"><input type="radio" name="level" value="3"><span><b>Major only</b><small>Large fires, fatal crashes, several agencies called in. Rare.</small></span></label>
+      </fieldset>
+      <fieldset>
+        <legend>Where</legend>
+        <label class="alerts-opt"><input type="radio" name="area" value="all" checked><span><b>Everywhere the station covers</b></span></label>
+        <label class="alerts-opt"><input type="radio" name="area" value="towns"><span><b>Only in or near these towns</b><small>Calls with no clear location are only sent to people who chose the whole county.</small></span></label>
+        <div class="alerts-checks" id="towns" hidden></div>
+      </fieldset>
+      <div class="alerts-actions">
+        <button class="primary" type="submit" id="save">Turn on alerts</button>
+        <button type="button" id="test" hidden>Send a test</button>
+        <button type="button" id="off" hidden>Turn off</button>
+      </div>
+      <p class="hint" id="msg" role="status"></p>
+    </form>
+  </section>
+
+  <section class="panel" style="margin-top:14px">
+    <h2>How it works</h2>
+    <ul class="alerts-notes">
+      <li>An alert is sent once per incident, usually a few minutes after the first radio call, when a second transmission has confirmed it.</li>
+      <li>Tapping an alert opens the incident with its recordings.</li>
+      <li>Your choices are kept for this device only. To get alerts on another phone or computer, turn them on there too.</li>
+      <li>You can change your choices or turn alerts off on this page at any time.</li>
+    </ul>
+  </section>
+</div>
+
+<footer class="disclaimer">
+  <span class="d-title">Please read</span>
+  <ul>
+    <li><b>Alerts are AI-generated</b> from AI-generated transcripts of radio traffic. They may be wrong, late, or missing, and a location may have been misheard.</li>
+    <li><b>Not an official source and not an emergency warning service.</b> This is an independent hobbyist project, not affiliated with any law enforcement, fire, EMS, dispatch, or government agency. <b>In an emergency, call 911.</b></li>
+    <li><b>For informational and educational use only.</b> Do not use this site or its content to interfere with, impede, or evade public-safety operations, or in the commission of any crime.</li>
+  </ul>
+  <p class="foot-links"><a href="/privacy">Privacy</a></p>
+</footer>
+<script src="/static/common.js?v=8"></script>
+<script src="/static/alerts.js?v=3"></script>
+<script src="/static/admin-badge.js?v=2"></script>
+</body>
+</html>

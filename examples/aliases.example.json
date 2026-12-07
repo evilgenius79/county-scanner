@@ -1,0 +1,16 @@
+{
+ "sites": {
+  "Northside": "Statewide P25"
+ },
+ "site_names": {
+  "County Simulcas": "County Simulcast"
+ },
+ "names": {
+  "County Governmen": "County Government",
+  "Fire: Tac (North": "Fire: Tac (North of SR 44)"
+ },
+ "tgids": {
+  "12185": ["Sheriff Dispatch", "County Sheriff"],
+  "12195": ["City Police Dispatch", "City Police"]
+ }
+}

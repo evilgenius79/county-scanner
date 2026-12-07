@@ -1,0 +1,14 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pyserial>=3.5
+sounddevice>=0.5
+numpy>=1.26
+scipy>=1.11
+pyyaml>=6
+python-multipart
+faster-whisper>=1.1
+# CUDA 12 runtime for CTranslate2 on Windows (no separate CUDA toolkit install needed)
+nvidia-cublas-cu12
+nvidia-cudnn-cu12
+anthropic>=2.11
+pywebpush>=2.5      # alerts to visitors' browsers (web push)

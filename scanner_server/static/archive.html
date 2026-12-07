@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{site}} · Archive</title>
+<link rel="stylesheet" href="/static/style.css?v=14">
+<link rel="icon" href="/static/favicon.svg?v=2" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0f14">
+<meta name="description" content="Live public-safety radio for {{place}}, with transcripts and a searchable archive.">
+</head>
+<body data-page="Archive">
+<header class="top">
+  <h1><a class="brand" href="/"><img src="/static/favicon.svg?v=2" alt="" width="28" height="28"><span data-site-name>{{site}}</span></a><small data-site-subtitle>Live public-safety radio</small></h1>
+  <nav><a href="/">Live</a><a href="/today">Today</a><a href="/map">Map</a><a class="active" href="/archive">Archive</a><a href="/ask">Ask</a><a href="/alerts">Alerts</a></nav>
+</header>
+
+
+<div class="stats" id="stats"></div>
+
+<div class="grid">
+  <div>
+    <section class="panel">
+      <h2>Search recordings</h2>
+      <form class="filters" id="filters">
+        <label class="q">Transcript search
+          <input type="search" name="q" placeholder='e.g. "traffic stop", plate, Main Street, 10-50 … (prefix match; quotes for phrases; AND / OR / NOT)'>
+        </label>
+        <label>System<select name="system"><option value="">All</option></select></label>
+        <label>Group<select name="group"><option value="">All</option></select></label>
+        <label>Channel<select name="channel"><option value="">All</option></select></label>
+        <label>Device<select name="device"><option value="">All</option><option value="uni">Uniden scanner (uni)</option><option value="plu">Pluto · SAFE-T (plu)</option><option value="bus">School buses (bus)</option><option value="air">Airband (air)</option><option value="dmr">DMR/NXDN (dmr)</option></select></label>
+        <label>From<input type="datetime-local" name="from"></label>
+        <label>To<input type="datetime-local" name="to"></label>
+        <label>Transcript<select name="has_transcript"><option value="">Any</option><option value="true">Has text</option><option value="false">No text</option></select></label>
+        <label>Min length (s)<input type="number" name="min_duration" min="0" step="0.5" placeholder="0"></label>
+        <label>Order<select name="order"><option value="desc">Newest first</option><option value="asc">Oldest first</option></select></label>
+        <label>&nbsp;<button type="submit" class="primary">Search</button></label>
+        <label>&nbsp;<button type="button" id="reset">Reset</button></label>
+      </form>
+    </section>
+
+    <div class="results-head">
+      <span id="count">–</span>
+      <div class="pager"><button id="prev">‹ Prev</button><span id="page"></span><button id="next">Next ›</button></div>
+    </div>
+    <div class="feed" id="results"></div>
+  </div>
+
+  <aside>
+    <section class="panel">
+      <h2>Busiest channels · last 24 h</h2>
+      <table class="top" id="top"><thead><tr><th>Channel</th><th>System</th><th>Calls</th><th>Air time</th></tr></thead><tbody></tbody></table>
+    </section>
+    <section class="panel" style="margin-top:14px">
+      <h2>Tips</h2>
+      <p class="hint">Words match as prefixes, so <code>traff</code> finds “traffic”. Use quotes for exact phrases, and
+      <code>NOT</code>, <code>AND</code>, <code>OR</code> to combine. Click a channel in a result to filter by it;
+      <b>± 15 min</b> on a result shows what else was on the air around that time.
+      Every result has a permalink and a downloadable audio clip.</p>
+    </section>
+  </aside>
+</div>
+
+<footer class="disclaimer">
+  <span class="d-title">Please read</span>
+  <ul>
+    <li><b>Transcripts are AI-generated</b> and may contain errors, omissions, or misheard words. They are not an official record — verify against the audio.</li>
+    <li><b>Not an official source.</b> This is an independent hobbyist project, not affiliated with, operated by, or endorsed by any law enforcement, fire, EMS, dispatch, or government agency. <b>In an emergency, call 911.</b></li>
+    <li><b>Not real-time.</b> Audio is received over the air and may be delayed, incomplete, or interrupted. Do not rely on it for emergency, safety, or time-sensitive decisions.</li>
+    <li><b>Labels may be wrong.</b> Channel, system, and talkgroup names can be misidentified, and some traffic (encrypted or certain digital modes) cannot be received.</li>
+    <li><b>For informational and educational use only.</b> Do not use this site or its content to interfere with, impede, or evade public-safety operations, or in the commission of any crime.</li>
+  </ul>
+  <p class="foot-links"><a href="/privacy">Privacy</a></p>
+</footer>
+<script src="/static/common.js?v=8"></script>
+<script src="/static/archive.js?v=3"></script>
+<script src="/static/admin-badge.js?v=2"></script>
+</body>
+</html>

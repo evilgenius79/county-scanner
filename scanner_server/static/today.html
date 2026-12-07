@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{site}} · Summaries</title>
+<link rel="stylesheet" href="/static/style.css?v=14">
+<link rel="icon" href="/static/favicon.svg?v=2" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0f14">
+<meta name="description" content="Daily, weekly and monthly summaries of public-safety radio traffic heard in {{place}}.">
+</head>
+<body data-page="Today">
+<header class="top">
+  <h1><a class="brand" href="/"><img src="/static/favicon.svg?v=2" alt="" width="28" height="28"><span data-site-name>{{site}}</span></a><small data-site-subtitle>Live public-safety radio</small></h1>
+  <nav><a href="/">Live</a><a class="active" href="/today">Today</a><a href="/map">Map</a><a href="/archive">Archive</a><a href="/ask">Ask</a><a href="/alerts">Alerts</a></nav>
+</header>
+
+
+<div class="today-head">
+  <div class="seg" id="mode">
+    <button data-mode="day" class="active">Day</button>
+    <button data-mode="week">Week</button>
+    <button data-mode="month">Month</button>
+  </div>
+  <button id="prevDay" title="Previous day">‹</button>
+  <h2 id="dayTitle">–</h2>
+  <button id="nextDay" title="Next day">›</button>
+  <span class="spacer"></span>
+  <select id="dayPick" aria-label="Jump to a day" hidden></select>
+</div>
+
+<div class="grid">
+  <div>
+    <section class="panel">
+      <h2>Summary</h2>
+      <div id="summary"><div class="empty-state"><span class="spin"></span>loading…</div></div>
+    </section>
+    <section class="panel" id="arrestsPanel" style="margin-top:16px" hidden>
+      <h2 id="arrestsTitle">Arrests</h2>
+      <div id="arrests"></div>
+    </section>
+    <div class="results-head" style="margin-top:16px"><span id="incCount">–</span></div>
+    <div id="incidents"></div>
+  </div>
+  <aside>
+    <div id="periodSide" hidden>
+      <section class="panel">
+        <h2>By the numbers</h2>
+        <div id="stats"></div>
+      </section>
+      <section class="panel" style="margin-top:16px">
+        <h2>Day by day</h2>
+        <div class="day-links" id="days"></div>
+      </section>
+    </div>
+    <section class="panel" id="aboutPanel">
+      <h2>About this page</h2>
+      <p class="hint">Related radio calls are grouped into <b>incidents</b> — a dispatch, the units answering and
+      the updates that follow — and each day is summarised from them. Each incident links to the recordings it
+      was built from. The week and month views sum up the days in them and list the most significant incidents.</p>
+      <p class="hint">The coloured bar shows how significant an incident looked: grey routine, blue an ordinary
+      call, amber significant, red major.</p>
+    </section>
+  </aside>
+</div>
+
+<footer class="disclaimer">
+  <span class="d-title">Please read</span>
+  <ul>
+    <li><b>Summaries and incidents are AI-generated</b> from AI-generated transcripts. They may contain errors, omissions, or events that did not happen as described.</li>
+    <li><b>Arrests are listed as heard on the radio.</b> Being taken into custody is not a charge or a conviction, and names or details may have been misheard.</li>
+    <li><b>Not an official source.</b> This is an independent hobbyist project, not affiliated with, operated by, or endorsed by any law enforcement, fire, EMS, dispatch, or government agency. <b>In an emergency, call 911.</b></li>
+    <li><b>For informational and educational use only.</b> Do not use this site or its content to interfere with, impede, or evade public-safety operations, or in the commission of any crime.</li>
+  </ul>
+  <p class="foot-links"><a href="/privacy">Privacy</a></p>
+</footer>
+<script src="/static/common.js?v=8"></script>
+<script src="/static/today.js?v=5"></script>
+<script src="/static/admin-badge.js?v=2"></script>
+</body>
+</html>

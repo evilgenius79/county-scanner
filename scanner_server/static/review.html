@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{site}} · Review</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/static/style.css?v=14">
+<link rel="icon" href="/static/favicon.svg?v=2" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0f14">
+<style>
+  .rv-wrap { max-width: 860px; margin: 0 auto; }
+  .rv-login { max-width: 420px; margin: 60px auto; }
+  .rv-login input { width: 100%; margin: 10px 0; }
+  .rv-meta { display: flex; gap: 14px; flex-wrap: wrap; font-family: var(--mono); font-size: 12.5px;
+             color: var(--muted); margin: 6px 0 12px; }
+  .rv-meta b { color: var(--text); font-weight: 600; }
+  .rv-conf { padding: 1px 7px; border-radius: 4px; font-weight: 600; }
+  .rv-draft { background: #0c1118; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+              color: var(--muted); font-size: 13px; margin-bottom: 8px; white-space: pre-wrap; }
+  textarea#rvText { width: 100%; min-height: 110px; font-size: 18px; line-height: 1.5; resize: vertical;
+                    font-family: var(--sans); }
+  .rv-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .rv-btns button { font-size: 14px; padding: 9px 14px; }
+  .rv-btns .key { opacity: .6; font-size: 11px; font-family: var(--mono); margin-left: 6px; }
+  .rv-prog { height: 8px; background: #0c1118; border: 1px solid var(--line); border-radius: 4px;
+             overflow: hidden; margin: 10px 0; }
+  .rv-prog i { display: block; height: 100%; background: linear-gradient(90deg, #26a69a, #4fc3f7); width: 0; }
+  .rv-done { background: #0e3a52; border-color: #1d6d95; }
+  .rv-approve { background: #1e5a2e; border-color: #43d17a; }
+  .rv-skip { }
+  .rv-junk { background: #5a1e1e; border-color: var(--bad); }
+  kbd { font-family: var(--mono); background: #0c1118; border: 1px solid var(--line); border-bottom-width: 2px;
+        border-radius: 4px; padding: 0 5px; font-size: 11px; }
+  .rv-help { color: var(--muted); font-size: 12px; margin-top: 16px; line-height: 1.8; }
+  .rv-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; font-size: 13px; }
+</style>
+</head>
+<body data-page="Review">
+<header class="top">
+  <h1><a class="brand" href="/"><img src="/static/favicon.svg?v=2" alt="" width="28" height="28"><span data-site-name>{{site}}</span></a><small data-site-subtitle>Live public-safety radio</small></h1>
+  <nav><a href="/">Live</a><a href="/today">Today</a><a href="/map">Map</a><a href="/archive">Archive</a><a href="/ask">Ask</a><a href="/alerts">Alerts</a><span class="nav-sep"></span><a href="/admin">Admin</a><a class="active" href="/review">Review</a></nav>
+</header>
+
+<h2 class="page-title">Transcript review <small>training-data collection</small></h2>
+
+<div class="rv-login panel" id="login" style="display:none">
+  <h2>Admin sign-in</h2>
+  <p class="hint">Enter the admin token from <code>config.yaml</code>. It is stored only in this browser.</p>
+  <input type="password" id="tok" placeholder="admin token" autocomplete="current-password">
+  <button class="primary" id="signin">Sign in</button>
+  <p class="hint" id="loginErr" style="color:var(--bad)"></p>
+</div>
+
+<div class="rv-wrap" id="app" style="display:none">
+  <section class="panel">
+    <div class="rv-toolbar">
+      <label>Order
+        <select id="mode">
+          <option value="worst">Worst first (low confidence)</option>
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+          <option value="longest">Longest first</option>
+        </select>
+      </label>
+      <label>Show
+        <select id="filter">
+          <option value="unreviewed">To review</option>
+          <option value="corrected">Corrected (re-review)</option>
+          <option value="approved">Approved</option>
+          <option value="reviewed">All reviewed</option>
+          <option value="all">Everything</option>
+        </select>
+      </label>
+      <label>Min length <input type="number" id="minlen" value="1" min="0" step="0.5" style="width:70px"></label>
+      <span style="margin-left:auto" id="counts"></span>
+    </div>
+    <div class="rv-prog"><i id="prog"></i></div>
+
+    <div id="card">
+      <div class="rv-meta" id="meta"></div>
+      <audio id="player" controls autoplay style="width:100%"></audio>
+      <div class="rv-draft" id="draft"></div>
+      <textarea id="rvText" spellcheck="true"></textarea>
+      <div class="rv-btns">
+        <button class="rv-done" id="bSave">Save &amp; next<span class="key">Ctrl+Enter</span></button>
+        <button class="rv-approve" id="bApprove">Draft is correct<span class="key">A</span></button>
+        <button class="rv-skip" id="bSkip">Skip<span class="key">S</span></button>
+        <button id="bReplay">Replay<span class="key">R</span></button>
+        <button class="rv-junk" id="bJunk">Junk / delete<span class="key">D</span></button>
+      </div>
+    </div>
+
+    <div id="empty" class="empty-state" style="display:none">Nothing left to review with these filters. 🎉</div>
+    <p class="rv-help">
+      <kbd>A</kbd> accept the draft as-is &nbsp; <kbd>Ctrl</kbd>+<kbd>Enter</kbd> save your edit &nbsp;
+      <kbd>S</kbd> skip &nbsp; <kbd>R</kbd> replay &nbsp; <kbd>D</kbd> delete junk.<br>
+      Fix the text to match exactly what was said, then save. Accept the draft when it is already correct.
+      Skip anything you cannot make out. "Approved" and "corrected" clips both become training data.
+    </p>
+  </section>
+
+  <section class="panel" style="margin-top:14px">
+    <h2>Export training set</h2>
+    <p class="hint">Writes <code>data/training/train.jsonl</code> and <code>val.jsonl</code> (audio path + your text)
+      from every approved and corrected clip. Safe to run anytime; it overwrites the last export.</p>
+    <button id="bExport">Export now</button>
+    <span id="exportMsg" class="hint"></span>
+    <button id="signout" style="margin-left:auto;float:right">Sign out</button>
+  </section>
+</div>
+
+<script src="/static/review.js?v=3"></script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{site}} · Ask</title>
+<link rel="stylesheet" href="/static/style.css?v=14">
+<link rel="icon" href="/static/favicon.svg?v=2" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0f14">
+<meta name="description" content="Ask a question in plain English about what has been heard on public-safety radio in {{place}}.">
+</head>
+<body data-page="Ask">
+<header class="top">
+  <h1><a class="brand" href="/"><img src="/static/favicon.svg?v=2" alt="" width="28" height="28"><span data-site-name>{{site}}</span></a><small data-site-subtitle>Live public-safety radio</small></h1>
+  <nav><a href="/">Live</a><a href="/today">Today</a><a href="/map">Map</a><a href="/archive">Archive</a><a class="active" href="/ask">Ask</a><a href="/alerts">Alerts</a></nav>
+</header>
+
+<div class="ask-page">
+
+  <section class="panel">
+    <h2>Ask the archive</h2>
+    <p class="hint" style="margin-top:0">Ask in plain English about what has been recorded. The answer is looked up in the archive, which takes about half a minute.</p>
+    <form class="ask-box" id="askForm">
+      <input type="text" id="askQ" maxlength="300" placeholder="e.g. Were there any crashes on State Road 3 this week?" autocomplete="off" aria-label="Your question">
+      <button class="primary" id="askGo" type="submit">Ask</button>
+    </form>
+    <div class="ask-examples" id="examples">
+      <button type="button">What happened overnight?</button>
+      <button type="button">Any fires in the last 3 days?</button>
+      <button type="button">Were there crashes on State Road 3 this week?</button>
+      <button type="button">What was the busiest channel today?</button>
+    </div>
+    <p class="hint" id="askInfo"></p>
+  </section>
+
+  <div class="ask-thread" id="thread"></div>
+</div>
+
+<footer class="disclaimer">
+  <span class="d-title">Please read</span>
+  <ul>
+    <li><b>Answers are AI-generated</b> from AI-generated transcripts. They may contain errors, omissions, or events that did not happen as described.</li>
+    <li><b>Not an official source.</b> This is an independent hobbyist project, not affiliated with, operated by, or endorsed by any law enforcement, fire, EMS, dispatch, or government agency. <b>In an emergency, call 911.</b></li>
+    <li><b>Questions are kept</b> so the site owner can see how the page is used. Do not type anything private.</li>
+    <li><b>For informational and educational use only.</b> Do not use this site or its content to interfere with, impede, or evade public-safety operations, or in the commission of any crime.</li>
+  </ul>
+  <p class="foot-links"><a href="/privacy">Privacy</a></p>
+</footer>
+<script src="/static/common.js?v=8"></script>
+<script src="/static/ask.js?v=1"></script>
+<script src="/static/admin-badge.js?v=2"></script>
+</body>
+</html>

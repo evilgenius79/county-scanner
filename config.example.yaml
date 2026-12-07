@@ -1,0 +1,68 @@
+# Settings for the scanner website. install.ps1 copies this to config.yaml (which stays private: it holds
+# your admin password and, if you turn the AI features on, your API key).
+# Anything you leave out keeps the default shown in scanner_server/config.py.
+
+server:
+  port: 8080
+  site_name: "My County Scanner"
+  site_subtitle: "Live public-safety radio"
+  public_url: ""                 # the address visitors use, e.g. https://scanner.example.org
+                                 # (needed for link previews, alerts and Facebook posts to point at the right place)
+  admin_token: ""                # your admin password: paste it into the /admin page. Empty = no admin page.
+  contact: ""                    # how visitors can reach you, shown on the privacy page,
+                                 # e.g. "the My County Scanner page on Facebook"
+  share_image: ""                # 1200x630 PNG shown when a link is shared (tools/make_share_image.py makes one)
+  # Only these networks may connect at all. The defaults cover this PC, your home network and Tailscale.
+  # allowed_networks: ["127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"]
+  # If the site is reached through a tunnel or reverse proxy (Cloudflare Tunnel, nginx), list the machine it
+  # runs on so visitors' real addresses are read from its headers:
+  # trusted_proxies: ["127.0.0.1/32"]
+  block_countries: []            # e.g. ["CN"]: refuse visitors by country (needs Cloudflare in front)
+
+# The place you cover. All optional, but the more you fill in the better the page text, the AI and the map get.
+area:
+  name: ""                       # "Adams County"
+  state: ""                      # "Ohio"
+  main_town: ""                  # "Springfield"
+  lat: 0.0                       # centre of the map page
+  lon: 0.0
+  zoom: 10
+  bbox: []                       # [south, west, north, east] in degrees: the county plus a few miles.
+                                 # Then run:  .venv\Scripts\python tools\fetch_osm_geo.py
+  towns: []                      # offered on the alerts page, each [name, lat, lon, radius_km]:
+                                 #   - ["Springfield", 40.1234, -83.5678, 4.0]
+  radio_notes: ""                # local radio habits, told to the AI. For example:
+                                 #   agencies use ten-codes; units identify by number ("73-12", "Medic 2");
+                                 #   county roads are a numbered grid spoken as "300 North" or "900 West 200 South".
+
+scanner:
+  port: "auto"                   # serial port of a Uniden scanner ("COM5"), "auto" to look for one,
+                                 # or "" for no data cable: calls are then cut by sound level alone
+  baud: 115200
+
+audio:
+  device: ""                     # part of the sound input's name (tools/list_audio_devices.py lists them); "" = default
+  gain: 1.0
+  vad_threshold_db: -45.0        # sound above this counts as a call when there is no data cable
+
+recording:
+  format: "mp3"                  # mp3 | opus | wav (mp3 and opus need ffmpeg)
+
+transcription:
+  enabled: true
+  model: "large-v3-turbo"        # smaller and faster: "small.en", "medium.en"
+  device: "cuda"                 # NVIDIA graphics card; falls back to the processor (slow) if there is none
+  compute_type: "float16"
+
+# Optional: Claude tidies each transcript, groups calls into incidents, writes daily summaries and answers
+# questions about the archive. Needs an Anthropic API key and costs money per use; daily_budget_usd caps it.
+ai:
+  enabled: false
+  api_key: ""
+  daily_budget_usd: 5.0
+  ask_public: true               # visitors may ask questions too (capped by ask_public_daily_usd, default $2)
+
+# Alerts to visitors' phones (the /alerts page) need nothing here. The push services do want an address for
+# whoever runs the site: your https public_url is used, or set one:
+# push:
+#   contact: "mailto:you@example.org"
