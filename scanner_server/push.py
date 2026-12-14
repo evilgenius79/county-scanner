@@ -268,6 +268,39 @@ class Pusher:
                                 "body": f"This is a test from {self.site_name}. Real alerts will look like this."},
                           300)
 
+    # ------------------------------------------------------------------ the owner's own devices
+    def owner_endpoints(self) -> list[str]:
+        try:
+            v = json.loads(self.db.setting_get("push_owner") or "[]")
+        except ValueError:
+            v = []
+        return [e for e in v if isinstance(e, str)] if isinstance(v, list) else []
+
+    def owner_set(self, endpoint: str, on: bool) -> bool:
+        """Mark a device that already has alerts on as the owner's (or stop). False if it has no alerts on."""
+        eps = [e for e in self.owner_endpoints() if e != endpoint]
+        if on:
+            if not self.db.push_sub_get(endpoint):
+                return False
+            eps = (eps + [endpoint])[-10:]
+        self.db.setting_put("push_owner", json.dumps(eps))
+        return True
+
+    def owner_notify(self, title: str, body: str, tag: str = "site", url: str = "/admin") -> int:
+        """Tell the owner's devices that something on the site needs looking at. Does not wait for delivery."""
+        if not self.ready:
+            return 0
+        subs = [s for s in (self.db.push_sub_get(e) for e in self.owner_endpoints()) if s]
+        payload = {"title": title, "body": body, "tag": tag, "url": url}
+        for s in subs:
+            try:
+                self._pool.submit(self._send, s, payload, 6 * 3600)
+            except RuntimeError:            # shutting down
+                return 0
+        if subs:
+            log.info("owner told on %d device(s): %s", len(subs), title)
+        return len(subs)
+
     def status(self) -> dict:
         return {"ready": self.ready, "error": self.error, "subscribers": self.db.push_count(),
                 "sent_since_start": self.sent, "last_sent": self.last_sent}

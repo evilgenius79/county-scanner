@@ -55,6 +55,7 @@ class EventBus:
         self.loop: Optional[asyncio.AbstractEventLoop] = None
         self._subs: set[Subscriber] = set()
         self._lock = threading.Lock()
+        self._pcm_taps: list = []   # called on the audio thread with each block of live audio (the MP3 stream)
         self.outgoing = None        # optional hook: msg dict -> msg dict, applied to every JSON event before it is sent
 
     def attach_loop(self, loop: asyncio.AbstractEventLoop):
@@ -78,7 +79,17 @@ class EventBus:
     @property
     def audio_listener_count(self) -> int:
         with self._lock:
-            return sum(1 for s in self._subs if s.want_audio)
+            return sum(1 for s in self._subs if s.want_audio) + len(self._pcm_taps)
+
+    def add_pcm_tap(self, fn) -> None:
+        with self._lock:
+            if fn not in self._pcm_taps:
+                self._pcm_taps.append(fn)
+
+    def remove_pcm_tap(self, fn) -> None:
+        with self._lock:
+            if fn in self._pcm_taps:
+                self._pcm_taps.remove(fn)
 
     # --- publishing (safe from any thread) ---
     def publish_json(self, msg: dict):
@@ -90,6 +101,10 @@ class EventBus:
         self._dispatch(bytes([SPECTRUM_TAG]) + payload, droppable=True, audio_only=False)
 
     def publish_pcm(self, payload: bytes):
+        with self._lock:
+            taps = list(self._pcm_taps)
+        for fn in taps:
+            fn(payload)
         self._dispatch(bytes([PCM_TAG]) + payload, droppable=True, audio_only=True)
 
     def _dispatch(self, item: Any, droppable: bool, audio_only: bool):

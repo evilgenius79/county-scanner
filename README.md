@@ -12,7 +12,7 @@ the internet.
 
 | Page | What it does |
 |---|---|
-| **Live** | "Listen live" button, what is on the air now, and a feed of the latest calls with players and transcripts that fill in a few seconds after each call ends. A banner shows incidents happening now. |
+| **Live** | "Listen live" button that keeps playing with the phone locked, what is on the air now, and a feed of the latest calls with players and transcripts that fill in a few seconds after each call ends. A banner shows incidents happening now. |
 | **Summaries** | A written summary of each day, week and month, with the incidents behind it. |
 | **Map** | The day's incidents placed on a map from the locations said on the air. |
 | **Archive** | Full-text search of every transcript, with filters by channel, date and length. Every call has its own page and audio. |
@@ -27,7 +27,9 @@ reaches you on the admin page.
 * An **admin page** (visitor counts, bots, alert sign-ups, problem reports, site notes, transcript review).
 * **Edit or hide** any incident or call from its own page when someone asks for a correction or removal.
 * Optional **automatic Facebook posts**: significant incidents as they happen and a summary each morning.
-* Health checks that put a notice on the site when the radio audio goes silent or the data cable drops.
+* Health checks that put a notice on the site when the radio audio goes silent or the data cable drops, and
+  send a notification to your own phone (turn alerts on there, then press "Send problem alerts to this device"
+  on the admin page).
 
 ## What you need
 
@@ -112,8 +114,10 @@ ways to make it public:
 Then set `server.public_url` to the address visitors use. Link previews, alerts and Facebook posts are built
 from it. Phone alerts need HTTPS.
 
-Each live listener uses about 256 kbit/s of upload; `server.max_live_listeners` caps how many can listen at
-once. Recorded calls are small (48 kbit/s MP3, roughly 21 MB per hour of talk).
+Live audio is an MP3 stream (`/live.mp3`, 48 kbit/s per listener), so it keeps playing with a phone's screen
+locked and over Bluetooth, and the address also works in any player that takes a stream. If the stream cannot
+start, the page plays the audio itself instead (about 256 kbit/s). `server.max_live_listeners` caps how many
+can listen at once. Recorded calls are small (48 kbit/s MP3, roughly 21 MB per hour of talk).
 
 ## AI features
 

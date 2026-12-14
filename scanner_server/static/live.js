@@ -4,11 +4,109 @@
   const $ = (id) => document.getElementById(id);
   const MAX_FEED = 80;
 
-  // ---------------- live audio (PCM int16 @ 16 kHz over the websocket) ----------------
-  let actx = null, nextT = 0, listening = false, sampleRate = 16000;
+  // ---------------- live audio ----------------
+  // Two ways to play it. The stream (/live.mp3 in the phone's own audio player) keeps going with the screen
+  // locked, in the background and over Bluetooth. The socket (PCM over the websocket, played by the page) is
+  // the fallback when the stream is off or will not start.
+  let listening = false, mode = null;                    // mode: 'stream' | 'socket' while listening
+  // what the player does on real phones goes to the server's log: the only way to see why sound stopped
+  const diagQ = []; let diagN = 0;
+  const diagT0 = Date.now();
+  function diag(what) {
+    if (diagN++ > 70) return;
+    diagQ.push(`+${Math.round((Date.now() - diagT0) / 1000)}s ${what}${document.hidden ? ' (hidden)' : ''}`);
+    diagFlush();
+  }
+  function diagFlush() { while (diagQ.length && ws && ws.readyState === 1) ws.send(JSON.stringify({ diag: diagQ.shift() })); }
+  let userPaused = false;                                // paused from the lock-screen button, not by the phone
+  let streamOk = true;                                   // false once the stream has failed on this visit
+
+  // --- the stream
+  let player = null, sState = 'idle';                    // 'starting' | 'playing' | 'paused'
+  let everPlayed = false, fails = 0, startTimer = 0, retryTimer = 0, watchTimer = 0, lastT = 0, lastMove = 0, steadySince = 0;
+  function makePlayer() {
+    player = new Audio(); player.preload = 'none';
+    player.setAttribute('playsinline', '');
+    player.addEventListener('playing', () => {
+      if (!listening || mode !== 'stream') return;
+      clearTimeout(startTimer);
+      sState = 'playing'; everPlayed = true; userPaused = false; lastMove = steadySince = Date.now(); liveBtn();
+      diag('playing');
+    });
+    player.addEventListener('pause', () => {            // the lock-screen button, a phone call, another app's sound
+      if (!listening || mode !== 'stream' || sState !== 'playing') return;
+      sState = 'paused'; liveBtn();
+      diag(`pause user=${userPaused} t=${Math.round(player.currentTime)} online=${navigator.onLine}`);
+    });
+    player.addEventListener('play', () => {             // resumed from outside the page: what is buffered is old
+      if (listening && mode === 'stream' && sState === 'paused') { diag('play after pause'); loadStream(); }
+    });
+    ['error', 'ended'].forEach((ev) => player.addEventListener(ev, () => {
+      if (listening && mode === 'stream') diag(`${ev} code=${player.error ? player.error.code : ''} ${player.error ? player.error.message : ''} state=${sState}`);
+      streamFail();
+    }));
+    ['stalled', 'waiting'].forEach((ev) => player.addEventListener(ev, () => { if (listening && mode === 'stream' && sState === 'playing') diag(ev); }));
+    if ('mediaSession' in navigator) {
+      const act = (name, fn) => { try { navigator.mediaSession.setActionHandler(name, fn); } catch (e) { /* not offered here */ } };
+      act('play', () => { if (listening && mode === 'stream') loadStream(); });
+      act('pause', () => { userPaused = true; if (player) player.pause(); });
+      act('stop', () => { if (listening) toggleLive(); });
+    }
+  }
+  function nowPlaying() {                                // what the lock screen shows
+    if (!('mediaSession' in navigator) || !window.MediaMetadata || mode !== 'stream') return;
+    const site = document.title.split(' · ')[0];
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: current ? S.label(current) : 'Live radio', artist: site,
+        artwork: [{ src: '/static/icon-512.png', sizes: '512x512', type: 'image/png' }],
+      });
+    } catch (e) { /* older browsers */ }
+  }
+  function loadStream() {
+    clearTimeout(retryTimer); clearTimeout(startTimer);
+    sState = 'starting'; liveBtn();
+    player.src = '/live.mp3?t=' + Date.now();
+    const p = player.play();
+    if (p && p.catch) p.catch((e) => { diag('play() refused: ' + (e && e.name)); if (e && e.name === 'NotAllowedError') streamFail(); });
+    startTimer = setTimeout(() => { diag('no sound after 12 s'); streamFail(); }, 12000);   // counts as a failure
+    nowPlaying();
+  }
+  function streamFail() {
+    if (!listening || mode !== 'stream' || sState === 'paused') return;
+    clearTimeout(startTimer); clearTimeout(retryTimer);
+    fails++;
+    if (!everPlayed || fails > 6) { diag('giving up on the stream, using the socket'); useSocket(); return; }
+    sState = 'starting'; liveBtn();
+    retryTimer = setTimeout(loadStream, Math.min(15000, 1000 * Math.pow(2, fails - 1)));
+  }
+  function dropStream() {
+    clearTimeout(startTimer); clearTimeout(retryTimer); clearInterval(watchTimer);
+    sState = 'idle';
+    if (player) { try { player.pause(); player.removeAttribute('src'); player.load(); } catch (e) { /* nothing loaded */ } }
+  }
+  function useStream() {
+    mode = 'stream'; fails = 0; userPaused = false;
+    diag('listen: stream');
+    if (!player) makePlayer();
+    loadStream();                                        // must start inside the tap
+    send({ listening: true });
+    clearInterval(watchTimer);
+    watchTimer = setInterval(() => {                     // a stream that froze or fell behind is started again
+      if (!listening || mode !== 'stream' || sState !== 'playing') return;
+      const now = Date.now(), t = player.currentTime, buf = player.buffered;
+      if (t !== lastT) { lastT = t; lastMove = now; }
+      if (now - steadySince > 20000) fails = 0;
+      const behind = buf.length ? buf.end(buf.length - 1) - t : 0;
+      if (now - lastMove > 10000 || behind > 12) { diag(`restart: frozen ${Math.round((now - lastMove) / 1000)}s, behind ${Math.round(behind)}s`); loadStream(); }
+    }, 4000);
+  }
+
+  // --- the socket (PCM int16 @ 16 kHz, played by the page)
+  let actx = null, nextT = 0, sampleRate = 16000;
   const audioOk = () => actx && actx.state === 'running';
   function pcmFrame(buf) {
-    if (!listening || !actx) return;
+    if (!listening || mode !== 'socket' || !actx) return;
     if (!audioOk()) { nextT = 0; return; }               // suspended (iOS lock / call): nothing is playing, don't queue
     if (nextT - actx.currentTime > 0.5) return;          // a burst after a stall: drop what is late, never overlap
     const i16 = new Int16Array(buf.slice(0, buf.byteLength & ~1).buffer);   // copy: payload starts 1 byte in, so it is not 2-byte aligned
@@ -20,16 +118,7 @@
     if (nextT < now + 0.05) nextT = now + 0.12;          // (re)prime a small jitter buffer
     src.start(nextT); nextT += ab.duration;
   }
-  function liveBtn() {
-    $('btnLive').textContent = !listening ? '▶ Listen live' : (audioOk() ? '■ Stop listening' : '▶ Tap to resume audio');
-    $('btnLive').className = listening ? 'live-on' : 'primary';
-    // say what to expect: the radio is silent between calls, which otherwise looks like broken sound
-    $('liveHint').textContent = !listening ? ''
-      : !audioOk() ? 'Your phone paused the sound. Tap the button to bring it back.'
-      : current ? 'A call is on the air now. If you hear nothing, turn up the media volume.'
-      : 'Listening. The radio is quiet right now; the next call will play as it happens.';
-  }
-  // iPhone and iPad: sound made by the page obeys the ring/silent switch (recorded clips do not), so live
+  // iPhone and iPad: sound made by the page obeys the ring/silent switch (recorded clips do not), so socket
   // audio was silent on a muted phone. Declaring it media playback, and keeping a silent clip playing, lifts that.
   const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   let hush = null;
@@ -53,26 +142,57 @@
       hush.play().catch(() => { });
     } else if (hush) { hush.pause(); }
   }
-  function resumeAudio() { if (listening && actx && !audioOk()) { unmute(true); actx.resume().catch(() => { }); } }
-  async function toggleLive() {
-    if (listening && actx && !audioOk()) { resumeAudio(); return; }   // the tap wakes the audio instead of stopping it
+  function resumeAudio() { if (listening && mode === 'socket' && actx && !audioOk()) { unmute(true); actx.resume().catch(() => { }); } }
+  function useSocket() {                                 // also the way out of a stream that will not play
+    dropStream();
+    mode = 'socket'; streamOk = false;
+    if (!actx) {
+      try { actx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate }); } catch { actx = new (window.AudioContext || window.webkitAudioContext)(); }
+      actx.addEventListener('statechange', liveBtn);
+    }
+    nextT = 0;
+    unmute(true);
+    actx.resume().catch(() => { }).then(() => { liveBtn(); diag('listen: socket ' + actx.state); });   // stays suspended outside a tap: the button offers a retry
+    liveBtn();
+    send({ audio: true });
+  }
+
+  // --- the button
+  const isPlaying = () => (mode === 'stream' ? sState === 'playing' : audioOk());
+  function liveBtn() {
+    const connecting = listening && mode === 'stream' && sState === 'starting';
+    $('btnLive').textContent = !listening ? '▶ Listen live' : isPlaying() ? '■ Stop listening'
+      : connecting ? '■ Connecting…' : '▶ Tap to resume audio';
+    $('btnLive').className = listening ? 'live-on' : 'primary';
+    // say what to expect: the radio is silent between calls, which otherwise looks like broken sound
+    $('liveHint').textContent = !listening ? ''
+      : connecting ? 'Connecting to the live audio…'
+      : !isPlaying() ? 'The sound is paused. Tap the button to bring it back.'
+      : current ? 'A call is on the air now. If you hear nothing in a few seconds, turn up the media volume.'
+      : 'Listening. The radio is quiet right now; the next call will play as it happens.'
+        + (mode === 'stream' ? ' It keeps playing with your screen off.' : '');
+  }
+  function toggleLive() {
+    if (listening && mode === 'socket' && actx && !audioOk()) { resumeAudio(); return; }   // the tap wakes the audio instead of stopping it
+    if (listening && mode === 'stream' && sState === 'paused') { loadStream(); return; }
     listening = !listening;
     if (listening) {
-      if (!actx) {
-        try { actx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate }); } catch { actx = new (window.AudioContext || window.webkitAudioContext)(); }
-        actx.addEventListener('statechange', liveBtn);
-      }
-      nextT = 0;
-      unmute(true);                                       // must start inside the tap
-      try { await actx.resume(); } catch { /* stays suspended: the button offers a retry */ }
+      if (streamOk) useStream(); else useSocket();
+    } else {
+      dropStream(); unmute(false); mode = null;
+      send({ audio: false });
     }
-    if (!listening) unmute(false);
     liveBtn();
-    send({ audio: listening });
   }
   $('btnLive').addEventListener('click', toggleLive);
-  // iOS suspends the context when the page is hidden or interrupted: wake it on return / next tap
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) resumeAudio(); });
+  // back on the page: wake socket audio the phone suspended, restart a stream that died while the page slept
+  document.addEventListener('visibilitychange', () => {
+    if (listening && document.hidden) diag(`left the page: ${mode} ${mode === 'stream' ? sState : (actx && actx.state)}`);
+    if (document.hidden || !listening) return;
+    diag(`back on the page: ${mode} ${mode === 'stream' ? sState : (actx && actx.state)}`);
+    if (mode === 'socket') resumeAudio();
+    else if (sState === 'starting' || (sState === 'paused' && !userPaused)) loadStream();   // the phone stopped it, not the listener
+  });
   ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, (e) => {
     if (!(e.target.closest && e.target.closest('#btnLive'))) resumeAudio();
   }));
@@ -109,12 +229,12 @@
     }
   }
   function txStart(msg) {
-    current = msg; liveBtn();
+    current = msg; liveBtn(); nowPlaying();
     clearInterval(elapsedTimer);
     elapsedTimer = setInterval(() => { if (current) $('elapsed').textContent = S.fmtDur((Date.now() / 1000) - current.started_at); }, 250);
   }
   function txEnd() {
-    current = null; liveBtn(); clearInterval(elapsedTimer); $('elapsed').textContent = '';
+    current = null; liveBtn(); nowPlaying(); clearInterval(elapsedTimer); $('elapsed').textContent = '';
   }
 
   // ---------------- feed ----------------
@@ -332,6 +452,7 @@
   }
   function showStatus(s) {
     const sc = s.scanner;
+    if (s.audio.stream === false && !listening) streamOk = false;   // this site has the stream turned off
     live.scanner = !!sc.connected; live.audioError = s.audio.error || ''; live.stt = s.transcription; live.listeners = s.listeners || 0;
     paintLive();
     sampleRate = s.audio.sample_rate || 16000;
@@ -345,7 +466,7 @@
   function connect() {
     ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/live');
     ws.binaryType = 'arraybuffer';
-    ws.onopen = () => { retry = 1000; live.ws = true; paintLive(); if (listening) send({ audio: true }); };
+    ws.onopen = () => { retry = 1000; live.ws = true; paintLive(); diagFlush(); if (listening) send(mode === 'socket' ? { audio: true } : { listening: true }); };
     ws.onclose = () => { live.ws = false; paintLive(); setTimeout(connect, retry); retry = Math.min(retry * 1.6, 15000); };
     ws.onerror = () => ws.close();
     ws.onmessage = (ev) => {

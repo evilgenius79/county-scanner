@@ -26,6 +26,8 @@ class ServerCfg:
     ingest_token: str = ""
     max_body_bytes: int = 65536      # larger request bodies get 413
     max_live_listeners: int = 50
+    live_stream: bool = True         # serve live audio as an MP3 stream too (/live.mp3): plays with the phone locked
+    live_stream_kbps: int = 48
     cors_origins: list[str] = field(default_factory=list)
     # only these peer networks may connect at all (tunnel host, LAN, Tailscale, localhost)
     allowed_networks: list[str] = field(default_factory=lambda: [

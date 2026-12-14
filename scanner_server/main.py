@@ -21,7 +21,7 @@ from typing import Annotated, Optional
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi import Path as PathParam
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__, share
@@ -40,6 +40,7 @@ from .push import Pusher, clean_prefs, valid_subscription
 from .recorder import Recorder
 from .scanner_serial import ScannerLink, SimulatedScanner
 from .security import SecurityMiddleware, limit_key
+from .stream import LiveStream
 from .transcriber import Transcriber
 
 log = logging.getLogger("scanner.web")
@@ -149,12 +150,17 @@ class Health:
                 # a note left by the previous run means the problem predates this restart
                 problems[key] = {"code": code, "message": message, "since": int(notes.get(key, now))}
                 log.error("health: %s - %s", key, message)
+                if key not in notes:            # new now, not one already announced before a restart
+                    self._tell(self.TITLES.get(code, code), message, key)
                 if self.cfg.site_notes:
                     changed |= self.core.db.auto_note_add(key, self.TITLES.get(code, code), message,
                                                           problems[key]["since"])
         for key, p in self.problems.items():
             if key not in found:
                 log.info("health: %s cleared after %.0f min", key, (now - p["since"]) / 60)
+                mins = (now - p["since"]) / 60
+                self._tell("Fixed: " + self.TITLES.get(p["code"], p["code"]),
+                           "Working again after " + (f"{mins:.0f} minutes." if mins < 120 else f"{mins / 60:.1f} hours."), key)
         self.problems = problems        # swapped whole, so a reader never sees it half-built
         # notes for problems that are over, including ones left behind by a previous run
         for key in notes:
@@ -162,6 +168,12 @@ class Health:
                 changed |= self.core.db.auto_note_clear(key)
         if changed:
             self.core.bus.publish_json({"type": "notes"})
+
+    def _tell(self, title: str, body: str, key: str) -> None:
+        try:
+            self.core.push.owner_notify(title, body, tag="health-" + key)
+        except Exception:  # noqa: BLE001 - telling the owner must never break the check
+            log.exception("owner alert failed")
 
     def public(self) -> dict:
         problems = sorted(self.problems.values(), key=lambda p: p["since"])
@@ -187,6 +199,8 @@ class App:
         self.recorder = Recorder(cfg.recording, cfg.base_dir, self.db, self.bus, self.stt, cfg.audio.sample_rate)
         self.engine = AudioEngine(cfg.audio, cfg.spectrum, self.bus, self._on_finished)
         self.engine.on_tx_start = self._on_tx_start
+        self.stream = LiveStream(self.bus, cfg.recording.ffmpeg, cfg.audio.sample_rate, cfg.server.live_stream_kbps,
+                                 cfg.server.max_live_listeners, cfg.server.live_stream)
         self.health = Health(self)
         self.bus.outgoing = self._public_event
         # the address visitors use; a site not yet given one works from this machine's own address
@@ -216,6 +230,7 @@ class App:
     # ---- lifecycle ----
     def start(self, loop: asyncio.AbstractEventLoop):
         self.bus.attach_loop(loop)
+        self.stream.loop = loop
         self.stt.start()
         self.recorder.start()
         self.ai.start()
@@ -236,6 +251,7 @@ class App:
             log.error("audio input failed to start: %s", e)
 
     def stop(self):
+        self.stream.stop()
         for c in (self.source, self.scanner, self.stt, self.recorder, self.ai, self.push, self.facebook):
             try:
                 if c:
@@ -369,7 +385,7 @@ class App:
             "version": __version__, "uptime": round(time.time() - self.started),
             "site_name": self.cfg.server.site_name, "site_subtitle": self.cfg.server.site_subtitle,
             "scanner": self.state_dict(full),
-            "audio": {"source": source, "sample_rate": self.cfg.audio.sample_rate,
+            "audio": {"source": source, "sample_rate": self.cfg.audio.sample_rate, "stream": self.stream.enabled,
                       "error": fault, "blocks": self.engine.stats["blocks"],
                       "level_db": round(self.engine.level_db, 1), "recording": self.engine.recording},
             "recording": {"format": self.recorder.fmt, "count": self.engine.stats["transmissions"],
@@ -1118,6 +1134,22 @@ def create_app(cfg: Config) -> FastAPI:
             raise HTTPException(status_code=409, detail="The test could not be sent. Turn alerts off and on again.")
         return {"ok": True}
 
+    @app.post("/api/admin/push/owner", dependencies=[Depends(admin)])
+    async def push_owner(body: dict):
+        """Whether this device gets the owner's "something is wrong with the site" alerts; `on` changes it."""
+        endpoint = body.get("endpoint")
+        if not isinstance(endpoint, str) or not endpoint or len(endpoint) > 1000:
+            raise HTTPException(status_code=400, detail="Turn alerts on for this device first, on the Alerts page.")
+        if isinstance(body.get("on"), bool):
+            if not await asyncio.to_thread(core.push.owner_set, endpoint, body["on"]):
+                raise HTTPException(status_code=409, detail="Turn alerts on for this device first, on the Alerts page.")
+            if body["on"]:
+                await asyncio.to_thread(core.push.owner_notify, "Problem alerts are on",
+                                        "This device will be told when the radio audio, the data cable or "
+                                        "transcription stops working, and when it is fixed.", "owner-on")
+        eps = await asyncio.to_thread(core.push.owner_endpoints)
+        return {"on": endpoint in eps, "devices": len(eps)}
+
     @app.get("/api/admin/push", dependencies=[Depends(admin)])
     async def push_admin():
         return {"status": await asyncio.to_thread(core.push.status),
@@ -1393,6 +1425,37 @@ def create_app(cfg: Config) -> FastAPI:
             written[name] = len(items)
         return {"ok": True, "dir": str(out_dir), "train": written["train"], "val": written["val"]}
 
+    # ---------------- live audio as an MP3 stream ----------------
+    _streams_by_ip: dict[str, int] = {}
+
+    @app.get("/live.mp3", include_in_schema=False)
+    async def live_mp3(request: Request):
+        """The radio as an endless MP3, for the page's audio player (and any player that takes a stream address)."""
+        ip = getattr(request.state, "real_ip", None) or (request.client.host if request.client else "")
+        key = limit_key(ip)
+        if _streams_by_ip.get(key, 0) >= cfg.server.max_ws_per_ip:
+            raise HTTPException(status_code=429, detail="too many streams")
+        q = core.stream.open()
+        if q is None:
+            raise HTTPException(status_code=503, detail="live stream unavailable")
+        _streams_by_ip[key] = _streams_by_ip.get(key, 0) + 1
+
+        async def body():
+            try:
+                while True:
+                    chunk = await q.get()
+                    if chunk is None:
+                        break
+                    yield chunk
+            finally:
+                core.stream.close(q)
+                _streams_by_ip[key] -= 1
+                if _streams_by_ip[key] <= 0:
+                    _streams_by_ip.pop(key, None)
+
+        return StreamingResponse(body(), media_type="audio/mpeg", headers={
+            "cache-control": "no-store, no-transform", "x-accel-buffering": "no", "accept-ranges": "none"})
+
     # ---------------- WebSocket ----------------
     @app.websocket("/ws/live")
     async def ws_live(ws: WebSocket):
@@ -1409,8 +1472,9 @@ def create_app(cfg: Config) -> FastAPI:
                            (ws.client.host if ws.client else ""))
         sess_ua = ws.headers.get("user-agent", "")
         sess_path = ws.headers.get("referer", "")
+        diag_left = 80                            # what the page's audio player reports about itself, for the log
 
-        def set_audio(on: bool):
+        def set_audio(on: bool, over_socket: bool = True):
             nonlocal audio_accum, audio_since
             now = time.time()
             if on and audio_since is None:
@@ -1418,7 +1482,7 @@ def create_app(cfg: Config) -> FastAPI:
             elif not on and audio_since is not None:
                 audio_accum += now - audio_since
                 audio_since = None
-            sub.want_audio = on
+            sub.want_audio = on and over_socket
 
         try:
             hello = {"type": "hello", "status": core.status_dict(),
@@ -1432,6 +1496,7 @@ def create_app(cfg: Config) -> FastAPI:
             await ws.send_text(json.dumps(hello, default=str))
 
             async def reader():
+                nonlocal diag_left
                 while True:
                     msg = await ws.receive_text()
                     try:
@@ -1440,6 +1505,12 @@ def create_app(cfg: Config) -> FastAPI:
                         continue
                     if "audio" in data:
                         set_audio(bool(data["audio"]))
+                    elif "listening" in data:               # playing /live.mp3: count the time, send no audio here
+                        set_audio(bool(data["listening"]), over_socket=False)
+                    if "diag" in data and diag_left > 0:
+                        diag_left -= 1
+                        log.info("live audio [%s] %s | %s", sess_ip[:6],
+                                 re.sub(r"[^ -~]", "?", str(data["diag"]))[:300], sess_ua[:140])
                     if data.get("ping"):
                         await ws.send_text(json.dumps({"type": "pong", "t": time.time()}))
 

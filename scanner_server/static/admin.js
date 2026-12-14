@@ -79,7 +79,7 @@
   }));
 
   // ---- loaders ----
-  async function loadAll() { loadOverview(); loadVisitors(); loadMap(); loadBots(); loadStatus(); }
+  async function loadAll() { loadOverview(); loadVisitors(); loadMap(); loadBots(); loadStatus(); loadOwner(); }
 
   async function loadOverview() {
     let d;
@@ -275,6 +275,37 @@
     $('statusKv').innerHTML = kv.map(([k, v]) => `<b>${esc(k)}</b><span>${esc(v)}</span>`).join('');
     showHealth(s.health);
   }
+
+  // ---- problem alerts for the owner: this device is told when the audio, cable or transcription fails ----
+  let ownerOn = false, ownerEndpoint = null;
+  async function thisDevice() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
+    const reg = await navigator.serviceWorker.getRegistration('/sw.js');
+    const sub = reg && await reg.pushManager.getSubscription();
+    return sub ? sub.endpoint : null;
+  }
+  async function loadOwner(change) {
+    const btn = $('ownerBtn'), msg = $('ownerMsg');
+    if (!btn) return;
+    try {
+      ownerEndpoint = await thisDevice();
+      if (!ownerEndpoint) {
+        btn.hidden = true;
+        msg.innerHTML = 'To be told on this device when something on the site breaks, first <a href="/alerts">turn alerts on</a> here, then come back.';
+        return;
+      }
+      const body = { endpoint: ownerEndpoint };
+      if (typeof change === 'boolean') body.on = change;
+      const r = await api('/api/admin/push/owner', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      ownerOn = !!r.on;
+      btn.hidden = false;
+      btn.textContent = ownerOn ? 'Stop problem alerts on this device' : 'Send problem alerts to this device';
+      msg.textContent = ownerOn ? 'This device is told when the audio, the data cable or transcription stops working, and when it is fixed.'
+        + (r.devices > 1 ? ` ${r.devices} devices in all.` : '')
+        : 'Get a notification here when the audio, the data cable or transcription stops working.';
+    } catch (e) { msg.textContent = e.message === 'forbidden' ? '' : 'Problem alerts: ' + e.message; }
+  }
+  if ($('ownerBtn')) $('ownerBtn').addEventListener('click', () => loadOwner(!ownerOn));
 
   // health banner: only when the server reports a health object
   function showHealth(h) {
